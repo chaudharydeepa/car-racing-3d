@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mountain Racer 3D</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #000; overflow: hidden; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    canvas { display: block; }
+
+    #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+
+    /* Speedometer */
+    #speed-display {
+      position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+      text-align: center; background: rgba(0,0,0,0.55); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.12); border-radius: 18px; padding: 14px 36px;
+    }
+    #speed { font-size: 3.2rem; font-weight: 900; color: #fff; line-height: 1; }
+    #speed-unit { font-size: 0.72rem; color: rgba(255,255,255,0.45); letter-spacing: 3px; text-transform: uppercase; }
+
+    /* Lap info */
+    #lap-info { position: absolute; top: 16px; right: 16px; }
+    .icard {
+      background: rgba(0,0,0,0.55); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.12); border-radius: 12px;
+      padding: 9px 18px; margin-bottom: 8px; color: #fff; text-align: right;
+    }
+    .icard .lbl { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 2px; color: rgba(255,255,255,0.38); }
+    .icard .val { font-size: 1.2rem; font-weight: 700; color: #ffd700; }
+
+    /* Lap count top center */
+    #lap-box {
+      position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.55); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.12); border-radius: 12px;
+      padding: 9px 22px; color: #fff; font-size: 1rem; font-weight: 700;
+    }
+    #lap-count { color: #ffd700; }
+
+    /* Gear / throttle bar */
+    #vbar-wrap {
+      position: absolute; bottom: 24px; right: 16px;
+      width: 14px; height: 140px;
+      background: rgba(255,255,255,0.08); border-radius: 7px; overflow: hidden;
+    }
+    #vbar {
+      position: absolute; bottom: 0; width: 100%; height: 0%;
+      background: linear-gradient(to top, #00ff88, #ffe000, #ff4400);
+      border-radius: 7px; transition: height 0.1s;
+    }
+
+    /* Off-road warning */
+    #offroad {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+      color: #ff4400; font-size: 1.2rem; font-weight: 900; letter-spacing: 2px;
+      text-shadow: 0 0 20px #ff4400; opacity: 0; pointer-events: none;
+      text-transform: uppercase;
+    }
+
+    /* Controls hint */
+    #hint {
+      position: absolute; bottom: 24px; left: 16px;
+      color: rgba(255,255,255,0.32); font-size: 0.78rem; line-height: 1.7;
+    }
+
+    /* Overlay */
+    #overlay {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; z-index: 20;
+      background: rgba(0,0,0,0.78); backdrop-filter: blur(8px);
+    }
+    #overlay h1 {
+      font-size: 3.8rem; font-weight: 900; color: #fff; margin-bottom: 6px;
+      text-shadow: 0 0 40px rgba(255,80,0,0.7);
+    }
+    #overlay .sub { color: rgba(255,255,255,0.5); margin-bottom: 28px; font-size: 1rem; }
+    .keys {
+      display: flex; gap: 20px; margin-bottom: 30px;
+      color: rgba(255,255,255,0.6); font-size: 0.88rem; flex-wrap: wrap; justify-content: center;
+    }
+    .k {
+      background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 6px; padding: 3px 9px; font-weight: 600;
+    }
+    #overlay button {
+      padding: 16px 56px; font-size: 1.2rem; font-weight: 700;
+      background: #e52200; color: #fff; border: none; border-radius: 32px; cursor: pointer;
+      box-shadow: 0 4px 28px rgba(230,50,0,0.45); transition: transform 0.1s;
+      pointer-events: all;
+    }
+    #overlay button:hover { transform: scale(1.05); }
+    #overlay button:active { transform: scale(0.97); }
+  </style>
+</head>
+<body>
+
+  <div id="hud">
+    <div id="speed-display">
+      <div id="speed">0</div>
+      <div id="speed-unit">km / h</div>
+    </div>
+    <div id="lap-box">Lap <span id="lap-count">1</span></div>
+    <div id="lap-info">
+      <div class="icard"><div class="lbl">Lap Time</div><div class="val" id="lap-time">0:00.00</div></div>
+      <div class="icard"><div class="lbl">Best Lap</div><div class="val" id="best-lap">--:--</div></div>
+    </div>
+    <div id="vbar-wrap"><div id="vbar"></div></div>
+    <div id="offroad">⚠ Off Road</div>
+    <div id="hint">
+      W / ↑ &nbsp; Accelerate<br>
+      S / ↓ &nbsp; Brake / Reverse<br>
+      A D / ← → &nbsp; Steer
+    </div>
+  </div>
+
+  <div id="overlay">
+    <h1>🏎 Mountain Racer</h1>
+    <div class="sub">Race through winding mountain roads — beat your best lap time!</div>
+    <div class="keys">
+      <span><span class="k">W</span> / <span class="k">↑</span> Gas</span>
+      <span><span class="k">S</span> / <span class="k">↓</span> Brake</span>
+      <span><span class="k">A</span> <span class="k">D</span> / <span class="k">←</span> <span class="k">→</span> Steer</span>
+    </div>
+    <button id="start-btn">▶ Start Racing</button>
+  </div>
+
+  <canvas id="canvas"></canvas>
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js" } }
+  </script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
